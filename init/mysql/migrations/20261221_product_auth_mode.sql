@@ -15,5 +15,5 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 -- 旧数据：GH2616 协议没有密钥字段，固定为地址认证；其余保持默认一型一密。
--- 现网（有智云、青云）近 30 天的实际登录全部是 uzy_2_ / reg,2，没有 uzy_1_。
+-- 有智云近 30 天的实际登录全部是 uzy_2_ / reg,2，没有 uzy_1_ / reg,1。
 UPDATE sys_product SET auth_mode = 'addr_only' WHERE protocol = 'GH2616' AND auth_mode <> 'addr_only';
