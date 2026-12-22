@@ -59,7 +59,7 @@ alinkiot-compose/
 │   ├── etc/                 # AlinkIoT 后端配置（emqx.conf、证书、插件等）
 │   ├── nginx.conf           # Nginx 站点配置
 ├── init/
-│   ├── mysql/backup.sql     # MySQL 初始化脚本（首次启动自动导入）
+│   ├── mysql/backup.sql.gz  # MySQL 初始化脚本（gzip，首次启动自动导入；只含表结构和基础数据，默认账号 admin / admin123）
 │   └── tdengine/init.sql    # TDengine 初始化脚本
 ├── www/
 │   ├── dist.zip             # 仓库自带的前端压缩包（install 从中解压）
@@ -100,7 +100,7 @@ install.cmd
 
 首次启动时：
 
-- MySQL 会自动执行 `init/mysql/` 下的 SQL 完成数据库初始化（`backup.sql`）。
+- MySQL 会自动执行 `init/mysql/` 下的 SQL 完成数据库初始化（`backup.sql.gz`，表结构和菜单、字典、角色等基础数据；默认管理员 admin / admin123，首次登录后请修改）。
 - TDengine 会自动执行 `init/tdengine/init.sql` 创建数据库并设置 root 密码。
 
 启动完成后访问：
