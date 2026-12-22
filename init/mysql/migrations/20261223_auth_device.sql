@@ -4,8 +4,8 @@ SET NAMES utf8mb4;
 --
 -- sys_auth_device：一条记录 = 某个 owner 在某个产品上的一种登录方式。
 --   auth_mode        device_secret / product_secret / addr_only，三选一
---   auth_config      JSON。一型一密 {"pk":"...","ps":"..."}；一机一密、地址认证 {}（dk/ds、地址仍在设备表）
---   pk               由 auth_config.pk 自动生成，只读，全局唯一（没有 pk 的记录为 NULL，不受唯一约束）
+--   pk               产品 Key，普通列，不为空，全局唯一；不管哪种认证方式每条记录都有
+--   auth_config      JSON。一型一密 {"ps":"..."}；一机一密、地址认证 {}（dk/ds、地址仍在设备表）
 --   protocol         协议标识
 --   protocol_config  原产品扩展字段里的 protocolConfig（base64 的 JSON，格式不变）
 --   auto_register    注册类型
@@ -27,8 +27,8 @@ CREATE TABLE IF NOT EXISTS `sys_auth_device` (
   `owner_dept` int(11) NOT NULL DEFAULT '0',
   `name` varchar(64) NOT NULL DEFAULT '' COMMENT '备注',
   `auth_mode` varchar(32) NOT NULL DEFAULT 'product_secret' COMMENT '认证方式 device_secret/product_secret/addr_only',
-  `auth_config` json NOT NULL COMMENT '凭据：一型一密 {"pk","ps"}，其它 {}',
-  `pk` varchar(60) GENERATED ALWAYS AS (NULLIF(JSON_UNQUOTE(JSON_EXTRACT(`auth_config`, '$.pk')), '')) STORED COMMENT '由 auth_config.pk 生成，只读',
+  `auth_config` json NOT NULL COMMENT '凭据：一型一密 {"ps"}，其它 {}',
+  `pk` varchar(60) NOT NULL COMMENT '产品 Key，每条记录都有，唯一',
   `protocol` char(50) NOT NULL DEFAULT '' COMMENT '协议标识',
   `protocol_config` text COMMENT '协议转换配置（base64 JSON）',
   `auto_register` char(1) DEFAULT NULL COMMENT '注册类型',
@@ -61,11 +61,12 @@ EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
 -- 每个产品一条登录方式。protocolConfig 从产品 config（JSON 数组 [{name, value, ...}]）里按 name 取 value。
-INSERT INTO sys_auth_device (product_id, owner, owner_dept, auth_mode, auth_config, protocol, protocol_config,
+INSERT INTO sys_auth_device (product_id, owner, owner_dept, auth_mode, pk, auth_config, protocol, protocol_config,
                              auto_register, status, create_by, create_time)
 SELECT p.id, p.owner, p.owner_dept,
        IF(p.auth_mode IN ('device_secret', 'product_secret', 'addr_only'), p.auth_mode, 'product_secret'),
-       IF(p.pk IS NOT NULL AND p.pk <> '', JSON_OBJECT('pk', p.pk, 'ps', IFNULL(p.ps, '')), JSON_OBJECT()),
+       IF(p.pk IS NOT NULL AND p.pk <> '', p.pk, LEFT(MD5(CONCAT(p.id, '-', UUID())), 8)),
+       IF(p.pk IS NOT NULL AND p.pk <> '', JSON_OBJECT('ps', IFNULL(p.ps, '')), JSON_OBJECT()),
        p.protocol,
        IF(JSON_VALID(p.config) AND JSON_SEARCH(p.config, 'one', 'protocolConfig', NULL, '$[*].name') IS NOT NULL,
           JSON_UNQUOTE(JSON_EXTRACT(p.config,
