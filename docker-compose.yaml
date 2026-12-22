@@ -59,7 +59,7 @@ services:
 
   # AlinkIoT 服务
   alinkiot:
-    image: registry.cn-hangzhou.aliyuncs.com/uzyiot/alinkiot:main-0.0.4
+    image: registry.cn-hangzhou.aliyuncs.com/uzyiot/alinkiot:main-0.0.42
     container_name: alinkiot
     deploy:
       resources:

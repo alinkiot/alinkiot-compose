@@ -4,7 +4,7 @@ set -eu
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 RELEASES_API="https://api.github.com/repos/alinkiot/alinkiot_dashboard/releases/latest"
 DOWNLOAD_BASE="https://github.com/alinkiot/alinkiot_dashboard/releases/download"
-DEFAULT_TAG="v0.0.2"
+DEFAULT_TAG="v0.0.13"
 
 MODE=install
 if [ "${1:-}" = "update" ]; then
