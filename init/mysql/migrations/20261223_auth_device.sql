@@ -17,6 +17,7 @@ SET NAMES utf8mb4;
 -- 可重复执行：已存在的表、列、记录不会重复创建。
 -- 产品 pk 有重复时，插入整条失败、不写入任何记录（先处理重复 pk 再执行）：
 --   SELECT pk, GROUP_CONCAT(id) FROM sys_product WHERE pk <> '' GROUP BY pk HAVING COUNT(*) > 1;
+-- 不要加 update_time 列：通用接口自动生成的更新语句遇到 update_time 会出错（有智云已删掉这一列）。
 -- 回滚：20261223_auth_device_rollback.sql
 
 CREATE TABLE IF NOT EXISTS `sys_auth_device` (
@@ -34,7 +35,6 @@ CREATE TABLE IF NOT EXISTS `sys_auth_device` (
   `status` char(1) NOT NULL DEFAULT '0',
   `create_by` varchar(64) NOT NULL DEFAULT '',
   `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
-  `update_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_pk` (`pk`),
   UNIQUE KEY `uk_product_owner` (`product_id`, `owner`),
