@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS `sys_auth_device` (
   `auth_mode` varchar(32) NOT NULL DEFAULT 'product_secret' COMMENT '认证方式 device_secret/product_secret/addr_only',
   `auth_config` json NOT NULL COMMENT '凭据：一型一密 {"pk","ps"}，其它 {}',
   `pk` varchar(60) GENERATED ALWAYS AS (NULLIF(JSON_UNQUOTE(JSON_EXTRACT(`auth_config`, '$.pk')), '')) STORED COMMENT '由 auth_config.pk 生成，只读',
-  `protocol` char(50) NOT NULL COMMENT '协议标识',
+  `protocol` char(50) NOT NULL DEFAULT '' COMMENT '协议标识',
   `protocol_config` text COMMENT '协议转换配置（base64 JSON）',
   `auto_register` char(1) DEFAULT NULL COMMENT '注册类型',
   `status` char(1) NOT NULL DEFAULT '0',
