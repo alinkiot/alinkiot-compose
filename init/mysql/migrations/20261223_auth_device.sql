@@ -13,7 +13,7 @@ SET NAMES utf8mb4;
 -- sys_device.auth_id：设备使用的登录方式。
 --
 -- 迁移：每个产品生成一条记录（owner = 产品 owner），设备的 auth_id 指向所属产品的那条。
--- 产品表的 pk/ps/auth_mode/protocol/auto_register/config 原样保留，新旧服务照常运行。
+-- 产品表新增 scope（private/public，默认 private）；pk/ps/auth_mode/protocol/auto_register/config 原样保留，新旧服务照常运行。
 -- 可重复执行：已存在的表、列、记录不会重复创建。
 -- 产品 pk 有重复时，插入整条失败、不写入任何记录（先处理重复 pk 再执行）：
 --   SELECT pk, GROUP_CONCAT(id) FROM sys_product WHERE pk <> '' GROUP BY pk HAVING COUNT(*) > 1;
@@ -45,6 +45,16 @@ SET @has_col = (SELECT COUNT(*) FROM information_schema.COLUMNS
                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_device' AND COLUMN_NAME = 'auth_id');
 SET @ddl = IF(@has_col = 0,
               "ALTER TABLE sys_device ADD COLUMN auth_id int(11) DEFAULT NULL COMMENT '登录方式 sys_auth_device.id' AFTER product, ADD KEY idx_auth_id (auth_id)",
+              'SELECT 1');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 产品公共/私有：private 只有 owner 可见，public 所有人可见（程序在后续步骤里使用）
+SET @has_col = (SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_product' AND COLUMN_NAME = 'scope');
+SET @ddl = IF(@has_col = 0,
+              "ALTER TABLE sys_product ADD COLUMN scope varchar(16) NOT NULL DEFAULT 'private' COMMENT '可见范围 private/public' AFTER status",
               'SELECT 1');
 PREPARE stmt FROM @ddl;
 EXECUTE stmt;
