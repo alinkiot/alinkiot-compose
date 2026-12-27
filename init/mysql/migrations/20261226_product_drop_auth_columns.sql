@@ -9,7 +9,7 @@ SET NAMES utf8mb4;
 --   2. 部署新版 alinkiot（本次提交之后的版本），确认运行正常；
 --   3. 最后执行本脚本。旧版（如 main-0.0.54）的程序还在 SELECT / INSERT 这几列，先删列会报错。
 -- 删列不可恢复，执行前先备份 sys_product。
--- pk、ps 列这次不删（仍由授权记录同步写回，后续再清理）。
+-- pk、ps 列见 20261228_product_drop_pk_ps.sql。
 
 SET @has_col = (SELECT COUNT(*) FROM information_schema.COLUMNS
                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_product' AND COLUMN_NAME = 'protocol');
