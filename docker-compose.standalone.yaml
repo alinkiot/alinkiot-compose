@@ -3,8 +3,8 @@
 #   COMPOSE_FILE=docker-compose.standalone.yaml ./install.sh
 #   # 或直接：docker compose -f docker-compose.standalone.yaml up -d
 #
-# 要求 alinkiot 镜像包含 dashboard.web_root / dashboard.spa_fallback 功能（alinkiot 仓库 feat/serve-web 合并后的镜像）；
-# 下面的 image 标签只是占位，部署前请改成实际包含该功能的 tag。旧镜像不认识这两个配置，会按旧行为只服务 API，前端打不开。
+# 要求 alinkiot 镜像包含后端托管前端的功能（默认开启，dist 挂到 /opt/alinkiot/www/dist 即生效，无需额外配置）；
+# 下面的 image 标签只是占位，部署前请改成实际包含该功能的 tag。旧镜像没有这个功能，只服务 API，前端打不开。
 # 原来的 nginx 方式仍是 docker-compose.yaml，两者不要同时启动（同名容器、同端口）。
 services:
   # MySQL 服务
@@ -67,7 +67,7 @@ services:
       - "6500:6500"
     mac_address: "02:42:ac:1a:00:10"
     volumes:
-      - ./www/dist:/opt/alinkiot/www/dist:ro   # 前端静态文件，由后端托管（config/etc/alinkiot.config 里 web_root 指向这里）
+      - ./www/dist:/opt/alinkiot/www/dist:ro   # 前端静态文件，由后端托管（后端默认从这里托管，无需额外配置）
       - ./www/upload:/opt/alinkiot/www/iotapi/upload
       - ./log/alinkiot:/opt/alinkiot/log
       - ./config/certs:/opt/alinkiot/etc/certs
