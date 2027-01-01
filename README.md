@@ -145,8 +145,8 @@ docker compose -f docker-compose.standalone.yaml up -d
 注意：
 
 - 两个 compose 文件不要同时启动（容器名、端口会冲突）。
-- 需要镜像里包含 `dashboard.web_root` / `dashboard.spa_fallback` 功能（alinkiot 仓库 `feat/serve-web`）。`docker-compose.standalone.yaml` 里的镜像 tag 只是占位，换成包含该功能的实际 tag 后再部署；旧镜像会忽略这两个配置，`58080` 上打不开前端。
-- 开关在 `config/etc/alinkiot.config` 的 `alinkiot_dashboard` 段（`web_root`、`spa_fallback`）。nginx 方式不把 dist 挂进 alinkiot 容器，该目录不存在，这两项不起作用，两种方式共用这一份配置。
+- 需要镜像里包含后端托管前端的功能（alinkiot 仓库 PR #61 及默认开启的后续 PR）；`docker-compose.standalone.yaml` 里的镜像 tag 只是占位，换成包含该功能的实际 tag 后再部署；旧镜像没有这个功能，`58080` 上打不开前端。
+- 后端托管前端默认开启，不需要配置：`web_root` 默认 `/opt/alinkiot/www/dist`（即上面的挂载路径），`spa_fallback` 默认 `true`。目录不存在或没有 `index.html` 时自动不生效，所以 nginx 方式（不把 dist 挂进 alinkiot 容器）行为不变，两种方式共用同一份 `config/etc/alinkiot.config`。要显式关闭，在 `alinkiot_dashboard` 段加 `{web_root, ""}`。
 - 后端对 `/iotapi`、`/mqtt`（含 `/iotapi/debug`）前缀永不回退成 `index.html`；`index.html` 不缓存，`static/` 下带 hash 的文件长缓存，有同名 `.gz` 且浏览器接受 gzip 时直接返回 `.gz`。
 - 前端同名目录 `swagger-ui` 以 `dist/swagger-ui` 为准（与 nginx 方式一致）；镜像内 `www/swagger-ui` 只在 dist 里没有对应文件时才生效。
 
