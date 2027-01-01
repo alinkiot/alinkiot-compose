@@ -121,6 +121,41 @@ docker-compose ps
 docker-compose logs -f alinkiot
 ```
 
+## 不带 nginx 的部署方式（后端直接托管前端）
+
+alinkiot 后端可以直接托管前端 `dist`，不再需要 nginx 容器。使用 `docker-compose.standalone.yaml`：
+
+```bash
+# 前端先放到 www/dist（./install.sh 会解压；也可自行放入构建产物），然后：
+COMPOSE_FILE=docker-compose.standalone.yaml ./install.sh
+# 或者只起服务：
+docker compose -f docker-compose.standalone.yaml up -d
+```
+
+与 nginx 方式的区别：
+
+| 项 | nginx 方式（`docker-compose.yaml`，保留不变） | 不带 nginx（`docker-compose.standalone.yaml`） |
+|----|------|------|
+| 前端入口 | 宿主机 `58080` -> nginx:80 | 宿主机 `58080` -> alinkiot:`18888` |
+| API | `58080/iotapi`（nginx 代理）或 `18888/iotapi` | 同一个端口 `58080/iotapi`，`18888` 仍可直连 |
+| 前端文件 | `./www/dist` 挂进 nginx | `./www/dist` 只读挂进 alinkiot 容器 `/opt/alinkiot/www/dist` |
+| 刷新子路径（history 路由） | nginx `try_files` 回退 index.html | 后端 `dashboard.spa_fallback` 回退 index.html |
+| HTTPS | 外部终结（负载均衡、宿主机网关等） | 同左，本仓库不处理 |
+
+注意：
+
+- 两个 compose 文件不要同时启动（容器名、端口会冲突）。
+- 需要镜像里包含 `dashboard.web_root` / `dashboard.spa_fallback` 功能（alinkiot 仓库 `feat/serve-web`）。`docker-compose.standalone.yaml` 里的镜像 tag 只是占位，换成包含该功能的实际 tag 后再部署；旧镜像会忽略这两个配置，`58080` 上打不开前端。
+- 开关在 `config/etc/alinkiot.config` 的 `alinkiot_dashboard` 段（`web_root`、`spa_fallback`）。nginx 方式不把 dist 挂进 alinkiot 容器，该目录不存在，这两项不起作用，两种方式共用这一份配置。
+- 后端对 `/iotapi`、`/mqtt`（含 `/iotapi/debug`）前缀永不回退成 `index.html`；`index.html` 不缓存，`static/` 下带 hash 的文件长缓存，有同名 `.gz` 且浏览器接受 gzip 时直接返回 `.gz`。
+- 前端同名目录 `swagger-ui` 以 `dist/swagger-ui` 为准（与 nginx 方式一致）；镜像内 `www/swagger-ui` 只在 dist 里没有对应文件时才生效。
+
+### `/debug` 与 `/iotapi/debug` 的路径
+
+erl_cli 远程调试通道（WebSocket）在后端的路径是 `<basePath>/debug`，即 **`/iotapi/debug`**（`alinkiot_dashboard_mqtt:route/2` 用 `swagger-base.json` 里的 `basePath` 拼出）。以后端为准。
+
+`config/nginx.conf` 里的 `location ^~ /debug` 把 `/debug` 代理到后端 `http://alinkiot:18888/debug`，后端没有这个路径，请求会 404。`/iotapi/debug` 已被 `location ^~ /iotapi` 覆盖，其中带了 `Upgrade` 头，但没有 `Connection "upgrade"` 和长读超时，长连接的调试会话可能被 nginx 默认 60 秒读超时断开。如果要经 nginx 使用调试通道，建议把 `/debug` 这一段改成 `location ^~ /iotapi/debug`，`proxy_pass http://alinkiot:18888/iotapi/debug;`，保留现有的 WebSocket 升级和 `proxy_read_timeout 3600s`。本仓库的 `config/nginx.conf` 没有改动；线上 nginx 配置是否一致请运维自行核对，本次不改线上。不带 nginx 方式直接访问 `58080/iotapi/debug`，没有这个问题。
+
 ## 启动 / 重启 / 停止
 
 ```bash
