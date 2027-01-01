@@ -1,0 +1,90 @@
+# 不带 nginx 的部署方式：前端 dist 由 alinkiot 后端直接托管，对外入口 58080 -> 容器 18888。
+#
+#   COMPOSE_FILE=docker-compose.standalone.yaml ./install.sh
+#   # 或直接：docker compose -f docker-compose.standalone.yaml up -d
+#
+# 要求 alinkiot 镜像包含 dashboard.web_root / dashboard.spa_fallback 功能（alinkiot 仓库 feat/serve-web 合并后的镜像）；
+# 下面的 image 标签只是占位，部署前请改成实际包含该功能的 tag。旧镜像不认识这两个配置，会按旧行为只服务 API，前端打不开。
+# 原来的 nginx 方式仍是 docker-compose.yaml，两者不要同时启动（同名容器、同端口）。
+services:
+  # MySQL 服务
+  alinkiot-mysql:
+    image: docker.m.daocloud.io/library/mysql:8.0
+    container_name: alinkiot-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: alinkiot
+      MYSQL_DATABASE: alinkiot
+      MYSQL_USER: alinkiot
+      MYSQL_PASSWORD: a112345666
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./log/mysql:/var/log/mysql
+      - ./init/mysql:/docker-entrypoint-initdb.d
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "3306:3306"
+    networks:
+      - alink-network
+    restart: unless-stopped
+
+  # TDengine 服务
+  alinkiot-tdengine:
+    image: docker.m.daocloud.io/tdengine/tdengine:3.0.3.2
+    container_name: alinkiot-tdengine
+    environment:
+      TAOS_FQDN: tdengine
+    volumes:
+      - tdengine_data:/var/lib/taos
+      - ./log/tdengine:/var/log/taos
+      - ./init/tdengine:/docker-entrypoint-initdb.d
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "6030:6030"   # REST API 端口
+      - "6041:6041"   # 客户端连接端口
+      - "6043-6049:6043-6049"  # 其他可选端口
+      - "6043-6049:6043-6049/udp"
+    networks:
+      - alink-network
+    restart: unless-stopped
+
+  # AlinkIoT 服务
+  alinkiot:
+    image: registry.cn-hangzhou.aliyuncs.com/uzyiot/alinkiot:main-0.0.42
+    container_name: alinkiot
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+        reservations:
+          cpus: "1.0"
+          memory: 1G
+    ports:
+      - "58080:18888"   # 前端 + API 同一个端口（和 nginx 方式的入口端口一致）
+      - "18888:18888"   # 后端直连，保持和 nginx 方式一致
+      - "1883:1883"
+      - "8083:8083"
+      - "6500:6500"
+    mac_address: "02:42:ac:1a:00:10"
+    volumes:
+      - ./www/dist:/opt/alinkiot/www/dist:ro   # 前端静态文件，由后端托管（config/etc/alinkiot.config 里 web_root 指向这里）
+      - ./www/upload:/opt/alinkiot/www/iotapi/upload
+      - ./log/alinkiot:/opt/alinkiot/log
+      - ./config/certs:/opt/alinkiot/etc/certs
+      - ./config/etc/alinkiot.conf:/opt/alinkiot/etc/alinkiot.conf
+      - ./config/etc/alinkiot.config:/opt/alinkiot/etc/alinkiot.config
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - alink-network
+    depends_on:
+      - alinkiot-mysql
+      - alinkiot-tdengine
+    restart: unless-stopped
+
+networks:
+  alink-network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  tdengine_data:
